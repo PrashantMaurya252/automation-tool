@@ -20,17 +20,21 @@ import { Input } from "@/components/ui/input"
 import { signInWithPopup } from "firebase/auth"
 import { auth, googleProvider } from "@/firebase"
 import { login } from "@/features/auth"
+import { useDispatch } from "react-redux"
+import { setUserData } from "@/redux/userSlice"
 
 export function LoginForm({
   className,
   ...props
 }) {
 
+  const dispatch = useDispatch()
   const handleGoogleLogin = async () => {
     try {
       const result = await signInWithPopup(auth, googleProvider)
       const token = await result.user.getIdToken()
       const data = await login(token)
+      dispatch(setUserData(data))
       console.log("Login Data", data)
     } catch (error) {
       console.error("Google Login Error", error)
