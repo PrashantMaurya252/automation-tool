@@ -6,6 +6,7 @@ import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import loginRouter from './routes/auth.route.js'
 import agentRouter from './routes/agent.routes.js'
+import chatRouter from './routes/chat.routes.js'
 
 const app = express()
 
@@ -22,6 +23,7 @@ app.use(cookieParser())
 
 app.use("/api/auth", loginRouter)
 app.use("/api/agents", agentRouter)
+app.use("/api/chat", chatRouter)
 
 app.listen(port, () => {
     connectToDB()

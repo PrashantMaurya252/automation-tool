@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { getAllAgents } from '@/features/agent'
+import { deleteAgent, getAllAgents } from '@/features/agent'
 import { ArrowLeft, Bot, Plus, RefreshCcw, Search, Trash, Workflow } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -42,6 +42,17 @@ function Agents() {
 
     )
   })
+
+  const handleDelete = async (id) => {
+    try {
+      await deleteAgent(id)
+      setAgents((prev) => {
+        return prev.filter((a) => a?._id !== id)
+      })
+    } catch (error) {
+      console.error("Delete agent error", error)
+    }
+  }
   return (
     <div className='relative flex h-dvh flex-col overflow-hidden bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,#2b2f3a_0%,#191b21_55%,#121317_100%)] px-4 py-12 text-white'>
       <div aria-hidden className='pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,0.35)_100%)]' />
@@ -99,7 +110,7 @@ function Agents() {
                       <Bot size={22} />
 
                     </div>
-                    <button className='rounded-lg p-2 texxt-zinc-500 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50'>
+                    <button onClick={() => handleDelete(agent?._id)} className='rounded-lg p-2 texxt-zinc-500 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50'>
                       <Trash size={16} />
                     </button>
                   </div>
