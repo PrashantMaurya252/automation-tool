@@ -79,14 +79,14 @@ function Home() {
                                 </DropdownMenuItem>
 
 
-                                {/* <DropdownMenuItem asChild ><Link to="/agents" className='flex items-center gap-2.5 py-2.5'><Bot /> My Agents</Link></DropdownMenuItem>
+                                <DropdownMenuItem asChild ><Link to="/agents" className='flex items-center gap-2.5 py-2.5'><Bot /> My Agents</Link></DropdownMenuItem>
 
 
                                 <DropdownMenuSeparator className={menuSeparator} />
                                 <DropdownMenuItem asChild ><Link to="/agents/new" className='flex items-center gap-2.5 py-2.5'><Plus /> Create new agent</Link></DropdownMenuItem>
 
                                 <DropdownMenuSeparator className={menuSeparator} />
-                                <DropdownMenuItem asChild ><Link to="/integrations" className='flex items-center gap-2.5 py-2.5'><Settings2 /> Integrations</Link></DropdownMenuItem> */}
+                                <DropdownMenuItem asChild ><Link to="/integrations" className='flex items-center gap-2.5 py-2.5'><Settings2 /> Integrations</Link></DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>
