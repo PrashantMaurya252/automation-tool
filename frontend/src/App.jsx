@@ -9,6 +9,7 @@ import Home from './pages/Home'
 import Agents from './pages/Agents'
 import Integration from './pages/Integration'
 import CreateAgent from './pages/CreateAgent'
+import { setAgents, setAgentsLoading } from './redux/agentSlice'
 
 function App() {
   const dispatch = useDispatch()
@@ -23,7 +24,21 @@ function App() {
       }
     }
 
+    const fetchAgents = async () => {
+      try {
+        dispatch(setAgentsLoading(true))
+        const data = await getAllAgents()
+
+        dispatch(setAgents(data.data))
+      } catch (error) {
+        console.error("Fetch agents error", error)
+      } finally {
+        dispatch(setAgentsLoading(false))
+      }
+    }
+
     fetch()
+    fetchAgents()
   }, [])
 
   const { userData } = useSelector(state => state.user)

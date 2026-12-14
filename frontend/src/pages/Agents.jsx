@@ -1,8 +1,10 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { deleteAgent, getAllAgents } from '@/features/agent'
+import { setAgents, setAgentsLoading, setDeleteAgent, setSelectedAgent } from '@/redux/agentSlice'
 import { ArrowLeft, Bot, Plus, RefreshCcw, Search, Trash, Workflow } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 
 
@@ -14,19 +16,22 @@ const whiteBtn = "rounded-xl border-0 bg-white text-zinc-900 hover:bg-zinc-200 h
 
 
 function Agents() {
-  const [agents, setAgents] = useState([])
+
   const [search, setSearch] = useState("")
-  const [loading, setloading] = useState(false)
+
+  const dispatch = useDispatch()
+
+  const { agents, agentsLoading: loading } = useSelector(state => state.agent)
   const fetchAgents = async () => {
     try {
-      setloading(true)
+      dispatch(setAgentsLoading(true))
       const data = await getAllAgents()
 
-      setAgents(data.data)
+      dispatch(setAgents(data.data))
     } catch (error) {
       console.error("Fetch agents error", error)
     } finally {
-      setloading(false)
+      dispatch(setAgentsLoading(false))
     }
   }
 
@@ -34,7 +39,7 @@ function Agents() {
     fetchAgents()
   }, [])
 
-  const filteredAgents = agents.filter((agent) => {
+  const filteredAgents = agents?.filter((agent) => {
     const query = search.toLowerCase()
     return (
       agent?.name?.toLowerCase().includes(query) || agent?.instructions?.toLowerCase().includes(query) ||
@@ -46,9 +51,7 @@ function Agents() {
   const handleDelete = async (id) => {
     try {
       await deleteAgent(id)
-      setAgents((prev) => {
-        return prev.filter((a) => a?._id !== id)
-      })
+      dispatch(setDeleteAgent(id))
     } catch (error) {
       console.error("Delete agent error", error)
     }
@@ -125,6 +128,7 @@ function Agents() {
                     <span className='text-xs text-zinc-600'>My Agents</span>
                     <Button
                       asChild
+                      onClick={() => dispatch(setSelectedAgent(agent.name))}
                       variant='ghost'
                       size="sm"
                       className="h-8 gap-1.5 rounded-lg text-zinc-300 hover:bg-white/10 hover:text-white"
