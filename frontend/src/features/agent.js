@@ -16,6 +16,7 @@ export const getAllAgents = async () => {
         return data
     } catch (error) {
         console.error("Get All Agents Error", error)
+        return error
     }
 }
 

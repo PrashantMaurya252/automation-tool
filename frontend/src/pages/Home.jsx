@@ -1,4 +1,4 @@
-import { Bot, ChevronDown, ImagePlus, LogOut, Plus, Settings2, UserRound, Workflow } from 'lucide-react'
+import { ArrowUp, ArrowUpIcon, Bot, Check, ChevronDown, ImagePlus, LogOut, Plus, Settings2, UserRound, Workflow } from 'lucide-react'
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from "@/components/ui/button"
@@ -15,6 +15,8 @@ import { useDispatch, useSelector } from 'react-redux'
 import { logout } from '@/features/auth'
 import { setUserData } from '@/redux/userSlice'
 import { Textarea } from '@/components/ui/textarea'
+import { setSelectedAgent } from '@/redux/agentSlice'
+import { chat } from '@/features/chat'
 
 
 
@@ -34,6 +36,8 @@ function Home() {
     const { userData } = useSelector(state => state.user)
     const { agents, selectedAgent } = useSelector(state => state.agent)
 
+    const [message, setMessage] = useState("")
+
     const dispatch = useDispatch()
     const handleLogout = async () => {
         try {
@@ -45,6 +49,34 @@ function Home() {
         }
         finally {
             setLogoutLoading(false)
+        }
+    }
+
+    const handleSubmit = async (e) => {
+        e.preventDefault()
+        try {
+
+            setMessages((prev) => ([
+                ...prev,
+                {
+                    role: 'user',
+                    content: message
+                }
+            ]))
+            // if (!selectedAgent) {
+            const res = await chat(message)
+            console.log("Response in line 68", res)
+            setMessages((prev) => ([
+                ...prev,
+                {
+                    role: 'assistant',
+                    content: res.data || res.response.data.message || "Something went wrong"
+                }
+            ]))
+            // return
+            // }
+        } catch (error) {
+
         }
     }
     return (
@@ -131,8 +163,8 @@ function Home() {
                         </div>
 
                         <div className='z-20 w-full shrink-0 px-3 pb-3 pt-2 sm:px-5 sm:pb-4'>
-                            <form className={`mx-auto w-full max-w-2xl rounded-2xl p-3 transition-colors focus-within:border-white/25 ${darkPanel}`}>
-                                <Textarea placeholder={`Ask me anything...`} className={`min-h-20 resize-none border-0 !bg-transparent px-2 py-1.5 text-sm text-white shadow-none placeholder:text-zinc-500 focus-visible:ring-0 ${hideScrollbar}`} />
+                            <form onSubmit={handleSubmit} className={`mx-auto w-full max-w-2xl rounded-2xl p-3 transition-colors focus-within:border-white/25 ${darkPanel}`}>
+                                <Textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder={`Ask me anything...`} className={`min-h-20 resize-none border-0 !bg-transparent px-2 py-1.5 text-sm text-white shadow-none placeholder:text-zinc-500 focus-visible:ring-0 ${hideScrollbar}`} />
 
                                 <div className='flex items-center justify-between gap-3 pt-2'>
                                     <div className='flex min-w-0 items-center gap-2'>
@@ -150,8 +182,37 @@ function Home() {
                                                     <ChevronDown size={14} />
                                                 </Button>
                                             </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="start" side="top" className={`mb-2 w-60 ${menuContent}`}></DropdownMenuContent>
+                                            <DropdownMenuContent align="start" side="top" className={`mb-2 w-60 ${menuContent}`}>
+                                                {!agents && (
+                                                    <DropdownMenuItem>No Agents Found</DropdownMenuItem>
+                                                )}
+
+                                                {agents?.map((agent, index) => (
+                                                    <DropdownMenuItem key={index} onClick={(e) => {
+                                                        e.preventDefault()
+                                                        dispatch(setSelectedAgent(agent?.name))
+                                                    }} className={`cursor-pointer gap-2 ${menuItem}`}>
+                                                        <Bot size={15} className='shrink-0 text-violet-300' />
+                                                        <span className={`truncate`}>{agent?.name}</span>
+                                                        {selectedAgent === agent?.name && <Check className='ml-auto text-xs text-violet-300' />}
+
+                                                    </DropdownMenuItem>
+                                                ))}
+
+                                                <DropdownMenuSeparator className={`${menuSeparator}`} />
+
+                                                <DropdownMenuItem asChild className={menuItem}>
+                                                    <Link to={`/agents/new`} className='flex items-center gap-2'>
+                                                        <Plus size={15} className='' />Create New Agent</Link>
+                                                </DropdownMenuItem>
+
+                                            </DropdownMenuContent>
                                         </DropdownMenu>
+                                    </div>
+
+                                    <div className='flex items-center gap-2'>
+                                        <Button type="submit" size="icon" aria-label="Send message" className={`size-8 shrink-0 ${whiteBtn} disabled:bg-white/10 disabled:text-zinc-500`}>
+                                            <ArrowUpIcon size={16} /></Button>
                                     </div>
                                 </div>
                             </form>
