@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser'
 import loginRouter from './routes/auth.route.js'
 import agentRouter from './routes/agent.routes.js'
 import chatRouter from './routes/chat.routes.js'
+import { getMcpTools } from './mcp/langgraph-mcp.js'
 
 const app = express()
 
@@ -20,6 +21,8 @@ app.use(cors({
 }))
 
 app.use(cookieParser())
+
+getMcpTools()
 
 app.use("/api/auth", loginRouter)
 app.use("/api/agents", agentRouter)
