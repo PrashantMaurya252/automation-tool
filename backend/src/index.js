@@ -22,7 +22,7 @@ app.use(cors({
 
 app.use(cookieParser())
 
-getMcpTools()
+
 
 app.use("/api/auth", loginRouter)
 app.use("/api/agents", agentRouter)
