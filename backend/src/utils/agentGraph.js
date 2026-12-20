@@ -23,7 +23,7 @@ const checkpointer = new MongoDBSaver({ client, dbName: "langgraph" });
 export const createAgentGraph = async (agent, userId) => {
 
     const mcpTools = await getMcpTools()
-    console.log("MCP Tools", mcpTools)
+    // console.log("MCP Tools", mcpTools)
     console.log(mcpTools.map((tool) => tool.name))
 
     const llmWithTools = llm.bindTools(mcpTools)
@@ -113,7 +113,7 @@ IMAGE ANALYSIS RULES:
 WEB SEARCH RULES:
 1. Use the web search tool when the user asks to:
    - Search the web or internet.
-   - Find information, websites, articles, documentation, or online resources.
+   - Find information, websites, articles, documentation, or online resources or weathers.
    - Research a topic using current online information.
    - Check recent news, current events, recent releases, or updates.
    - Find current prices, availability, rankings, or comparisons.
@@ -144,8 +144,16 @@ GENERAL RULES:
 
 `
 
+    const approvalTools = new Set([
+        "send_email", "create_calendar_event", "publish_instagram_image"
+    ])
+
     const chatNode = async (state) => {
-        const response = await llmWithTools.invoke([new SystemMessage(systemPrompt), ...state.messages])
+        const recentMessages = state.messages.slice(-4)
+        const response = await llmWithTools.invoke([new SystemMessage(systemPrompt), ...recentMessages])
+
+        console.log("LLM RESPONSE:", response)
+        console.log("TOOL CALLS:", response.tool_calls)
         return {
             messages: [response]
         }
@@ -158,6 +166,15 @@ GENERAL RULES:
     const routeFromChat = (state) => {
         const messages = state.messages || []
         console.log("Messages in line 160", messages)
+        const lastMessage = messages[messages.length - 1]
+        if (!lastMessage.tool_calls?.length) {
+            return "__end__"
+        }
+
+        const requireApproval = lastMessage?.tool_calls?.some((call) => (
+            approvalTools.has(call.name)
+        ))
+        return requireApproval ? "actionApprovalNode" : "tools"
     }
 
     const routeAfterApproval = () => { }
