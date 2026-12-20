@@ -12,12 +12,13 @@ export const agentChat = async (req, res) => {
         if (!message) {
             return res.status(400).json({ success: false, message: "Message required" })
         }
-        const threadId = String(req.user?._id)
+
 
         const existingAgent = await Agent.findOne({ name: agent })
         if (!existingAgent) {
             return res.status(400).json({ success: false, message: "Agent not found" })
         }
+        const threadId = `${req.user._id.toString()}:${existingAgent._id}`
         const graph = await createAgentGraph(existingAgent, req.user?._id)
         const result = await graph.invoke(
             {
@@ -25,7 +26,7 @@ export const agentChat = async (req, res) => {
                     new HumanMessage(message)
                 ]
             },
-            { configurable: { thread_id: threadId } }
+            { configurable: { thread_id: threadId }, recursionLimit: 5 }
         )
         const lastMessage = result.messages[result.messages.length - 1].content
         return res.status(200).json({ success: true, data: lastMessage })

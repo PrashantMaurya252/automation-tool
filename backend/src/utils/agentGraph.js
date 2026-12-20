@@ -7,6 +7,8 @@ import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb";
 import { MongoClient } from "mongodb";
 import { getMcpTools } from "../mcp/langgraph-mcp.js"
 import { SystemMessage } from "@langchain/core/messages"
+import { DynamicStructuredTool } from "@langchain/core/tools"
+import z from "zod"
 
 
 const llm = new ChatGroq({
@@ -19,14 +21,57 @@ const llm = new ChatGroq({
 
 const client = new MongoClient(process.env.MONGODB_URI);
 const checkpointer = new MongoDBSaver({ client, dbName: "langgraph" });
+const findTool = (tools = [], names = []) => {
+    return tools.find((tool) => names?.includes(tool.name))
+}
+
+const limitMessageContext = (message, maxChars = 4000) => {
+    if (typeof message.content !== "string") {
+        return message
+    }
+    if (message.content.length <= maxChars) {
+        return message
+    }
+
+    return {
+        ...message,
+        content: message.content.slice(0, 4000) + "/n[content truncated]"
+    }
+}
 
 export const createAgentGraph = async (agent, userId) => {
 
     const mcpTools = await getMcpTools()
     // console.log("MCP Tools", mcpTools)
-    console.log(mcpTools.map((tool) => tool.name))
+    // console.log(mcpTools.map((tool) => tool.name))
 
-    const llmWithTools = llm.bindTools(mcpTools)
+    const webSearchMCPTool = findTool(mcpTools, ["web_search", "automate_web_search"])
+    const finalTools = []
+    if (webSearchMCPTool) {
+        finalTools.push(
+            new DynamicStructuredTool(
+                {
+                    name: "web_search",
+                    description: "Search the web for current information, news, tutorials, documentation, and factual questions",
+                    schema: z.object({
+                        query: z.string().describe("The search query")
+                    }),
+                    func: async ({ query }) => {
+                        try {
+                            const result = await webSearchMCPTool.invoke({ query })
+                            return result
+                        } catch (error) {
+                            console.error("MCP websearch error", error)
+                        }
+                    }
+                }
+            )
+        )
+    }
+
+
+
+    const llmWithTools = llm.bindTools(finalTools)
 
     // time stamps = 06:38:31
 
@@ -149,7 +194,7 @@ GENERAL RULES:
     ])
 
     const chatNode = async (state) => {
-        const recentMessages = state.messages.slice(-4)
+        const recentMessages = state.messages.slice(-4).map((message) => limitMessageContext(message))
         const response = await llmWithTools.invoke([new SystemMessage(systemPrompt), ...recentMessages])
 
         console.log("LLM RESPONSE:", response)
@@ -159,7 +204,7 @@ GENERAL RULES:
         }
     }
 
-    const toolNode = new ToolNode(mcpTools)
+    const toolNode = new ToolNode(finalTools)
 
     const actionApprovalNode = () => { }
 
@@ -180,7 +225,7 @@ GENERAL RULES:
     const routeAfterApproval = () => { }
 
 
-    const workflow = new StateGraph(MessagesAnnotation).addNode("chatNode", chatNode).addNode("tools", toolNode).addNode("actionApprovalNode", actionApprovalNode).addEdge("__start__", "chatNode").addConditionalEdges("chatNode", routeFromChat).addEdge("tools", "chatNode").addConditionalEdges("actionApprovalNode", routeAfterApproval).addEdge("chatNode", "__end__")
+    const workflow = new StateGraph(MessagesAnnotation).addNode("chatNode", chatNode).addNode("tools", toolNode).addNode("actionApprovalNode", actionApprovalNode).addEdge("__start__", "chatNode").addConditionalEdges("chatNode", routeFromChat).addEdge("tools", "chatNode").addConditionalEdges("actionApprovalNode", routeAfterApproval)
 
     const chatAgentGraph = workflow.compile({ checkpointer })
 
