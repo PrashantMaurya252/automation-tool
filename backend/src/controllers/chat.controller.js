@@ -1,5 +1,7 @@
 import { HumanMessage } from "@langchain/core/messages"
 import chatGraph from "../utils/chatGraph.js"
+import { Agent } from "../models/agent.model.js"
+import { createAgentGraph } from "../utils/agentGraph.js"
 
 
 
@@ -11,18 +13,24 @@ export const agentChat = async (req, res) => {
             return res.status(400).json({ success: false, message: "Message required" })
         }
         const threadId = String(req.user?._id)
-        const data = await chatGraph.invoke({
-            messages: [
-                new HumanMessage(message)
-            ]
-        },
+
+        const existingAgent = await Agent.findOne({ name: agent })
+        if (!existingAgent) {
+            return res.status(400).json({ success: false, message: "Agent not found" })
+        }
+        const graph = await createAgentGraph(existingAgent, req.user?._id)
+        const result = await graph.invoke(
+            {
+                messages: [
+                    new HumanMessage(message)
+                ]
+            },
             { configurable: { thread_id: threadId } }
         )
-
-        const lastMessage = data.messages[data.messages.length - 1].content
+        const lastMessage = result.messages[result.messages.length - 1].content
         return res.status(200).json({ success: true, data: lastMessage })
     } catch (error) {
-        console.error("Chat Error", error)
+        console.error("Agent Chat Error", error)
         return res.status(500).json({
             success: false,
             message: "Internal Server Error"

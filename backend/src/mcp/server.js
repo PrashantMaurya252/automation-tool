@@ -8,7 +8,8 @@ import { TavilySearch } from "@langchain/tavily";
 
 const tavilySearch = new TavilySearch({
     maxResults: 5,
-    topic: "general"
+    topic: "general",
+    tavilyApiKey: process.env.TAVILY_API_KEY
 });
 
 

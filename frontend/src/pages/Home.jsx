@@ -16,7 +16,7 @@ import { logout } from '@/features/auth'
 import { setUserData } from '@/redux/userSlice'
 import { Textarea } from '@/components/ui/textarea'
 import { setSelectedAgent } from '@/redux/agentSlice'
-import { chat } from '@/features/chat'
+import { agentChat, chat } from '@/features/chat'
 
 
 
@@ -63,18 +63,28 @@ function Home() {
                     content: message
                 }
             ]))
-            // if (!selectedAgent) {
-            const res = await chat(message)
-            console.log("Response in line 68", res)
-            setMessages((prev) => ([
-                ...prev,
-                {
-                    role: 'assistant',
-                    content: res.data || res.response.data.message || "Something went wrong"
-                }
-            ]))
-            // return
-            // }
+            if (!selectedAgent) {
+                const res = await chat(message)
+
+                setMessages((prev) => ([
+                    ...prev,
+                    {
+                        role: 'assistant',
+                        content: res.data || res.response.data.message || "Something went wrong"
+                    }
+                ]))
+                return
+            } else {
+                const res = await agentChat(message, selectedAgent)
+                setMessages((prev) => ([
+                    ...prev,
+                    {
+                        role: 'assistant',
+                        content: res?.data || res?.response?.data?.message || "Something went wrong"
+                    }
+                ]))
+                return
+            }
         } catch (error) {
 
         }
