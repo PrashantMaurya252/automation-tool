@@ -105,3 +105,47 @@ export const googleCallback = async (req, res) => {
 
     }
 }
+
+
+
+export const getIntegrations = async (req, res) => {
+    try {
+        const userId = req.user._id
+        const integrations = await Integration.find({ userId, status: "connected" }).select("-tokens")
+        const googleConnection = integrations.find((item) => item.provider === "google")
+
+        return res.status(200).json({
+            success: true,
+            integrations: {
+                gmail: {
+                    connected: googleConnection.services.includes("gmail") || false,
+                    email: googleConnection.account.email || null
+                },
+                google_calender: {
+                    connected: googleConnection.services.includes("google_calender") || false,
+                    email: googleConnection.account.email || null
+                }
+            }
+        })
+    } catch (error) {
+        console.error("Get Integrations Error", error)
+        return res.status(500).json({ message: "Internal Server Error" })
+    }
+}
+
+export const disconnectGoogle = async (req, res) => {
+    try {
+        const userId = req.user._id
+        const connection = await Integration.findOne({ userId, provider: "google" })
+        if (!connection) {
+            return res.status(400).json({ success: false, message: "Google connection not found" })
+        }
+
+        await Integration.deleteOne({ userId, _id: connection._id })
+
+        return res.status(200).json({ success: true, message: "Google disconnected successfully" })
+    } catch (error) {
+        console.error("Disconnect Google Error", error)
+        return res.status(500).json({ success: false, message: "Internal Server Error" })
+    }
+}
