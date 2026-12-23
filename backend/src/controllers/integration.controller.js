@@ -69,7 +69,7 @@ export const googleCallback = async (req, res) => {
 
         connection.services = [
             ...new Set([
-                ...Integration(connection.services || []),
+                ...(connection.services || []),
                 "gmail",
                 "google_calender"
             ])

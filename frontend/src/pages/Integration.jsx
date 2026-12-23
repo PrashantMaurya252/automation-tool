@@ -1,11 +1,12 @@
-import { ArrowLeft, CalendarDays, Mail, Workflow } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, Check, Mail, Unplug, Workflow } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { SlCalender } from 'react-icons/sl'
 import { connectToGoogle, disconnectGoogle, getAllIntegrations } from '@/features/integrations'
 import { Separator } from '@/components/ui/separator'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 
 
 const integrationList = [
@@ -34,10 +35,12 @@ function Integration() {
   const [integrations, setintegrations] = useState({})
 
   const handleConnect = async (id) => {
+
     setConnecting(id)
     setError("")
     setSuccess("")
     try {
+
       if (id === "gmail" || id === "google_calender") {
         const data = await connectToGoogle()
         if (!data.url) {
@@ -84,10 +87,10 @@ function Integration() {
 
   useEffect(() => {
     fetchAllIntegrations()
-  }, [])
+  }, [connecting, disconnecting])
   return (
     <div className='relative flex h-dvh flex-col overflow-hidden bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,#2b2f3a_0%,#191b21_55%,#121317_100%)] px-4 py-12 text-white'>
-      <div aria-hidden className='pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,0.35)_100%)]'>
+      <div aria-hidden className=' absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,0.35)_100%)]'>
         <div className='relative z-10'>
           <header className='z-30 flex h-16 shrink-0 items-center justify-between px-4 sm:px-6'>
             <Link to={"/"} className='flex items-center gap-2.5'>
@@ -144,11 +147,40 @@ function Integration() {
                               </h2>
                               {!connecting && connected && (
                                 <Badge variant='secondary' className='gap-1 border border-emerald-400/20 bg-emerald-400/10 font-normal text-emerald-300'>
-
+                                  <Check className='h-3 w-3' />
+                                  connected
                                 </Badge>
                               )}
                             </div>
+
+                            <CardTitle className="sr-only">
+                              {item.name}
+                            </CardTitle>
+
+                            <CardDescription className="max-w-md leading-relaxed text-zinc-500">{item.description}
+
+                            </CardDescription>
+                            {connected && (
+                              <p className='pt-1 text-xs text-zinc-500'>
+                                {integration.email || integration.username || integration.displayName || ""}
+                              </p>
+                            )}
                           </div>
+                        </div>
+
+                        <div className='flex shrink-0 gap-2'>
+                          {connected ? <Button variant="outline" disabled={isDisconnecting} onClick={() => handleDisconnect(item.id)} className="rounded-xl border-red-400/20 bg-red-400/[0.06] text-red-300 hover:bg-red-400/10 hover:text-red-200">
+                            <Unplug className='mr-2 h-4 w-4' />
+                            {isDisconnecting ? "Disconnecting..." : "Disconnect"}
+                          </Button> : <Button onClick={() => handleConnect(item.id)} className="rounded-xl border-0 bg-white text-zinc-900 hover:bg-zinc-200 hover:text-zinc-900">
+
+                            {isConnecting ? "Connecting..." : "Connect"}
+                            {
+                              !isConnecting && (
+                                <ArrowRight className='ml-2 h-4 w-4' />
+                              )
+                            }
+                          </Button>}
                         </div>
                       </CardContent>
                     </Card>

@@ -7,7 +7,7 @@ export const googleOAuthClient = new google.auth.OAuth2(
 );
 export const scopes = [
     "openid",
-    "gmail",
+    "email",
     "profile",
     'https://www.googleapis.com/auth/calendar.events',
     'https://www.googleapis.com/auth/calendar.readonly',
