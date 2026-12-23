@@ -118,12 +118,12 @@ export const getIntegrations = async (req, res) => {
             success: true,
             integrations: {
                 gmail: {
-                    connected: googleConnection.services.includes("gmail") || false,
-                    email: googleConnection.account.email || null
+                    connected: googleConnection?.services?.includes("gmail") || false,
+                    email: googleConnection?.account?.email || null
                 },
                 google_calender: {
-                    connected: googleConnection.services.includes("google_calender") || false,
-                    email: googleConnection.account.email || null
+                    connected: googleConnection?.services?.includes("google_calender") || false,
+                    email: googleConnection?.account?.email || null
                 }
             }
         })
