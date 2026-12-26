@@ -317,6 +317,96 @@ server.registerTool(
     }
 );
 
+server.registerTool(
+    "list_email",
+    {
+        description:
+            "List or search emails from the authenticated user's Gmail account",
+        inputSchema: z.object({
+            authToken: z.string().min(1),
+            query: z.string().trim().max(500).default("in:inbox"),
+            maxResults: z.number().int().min(1).max(25).default(10)
+        })
+    },
+    async ({ authToken, query, maxResults }) => {
+
+
+        try {
+            const userId = verifyAuthToken(authToken)
+            const oauthClient = await getGoogleOauthClient(userId, "google_calender")
+
+            const gmail = google.gmail({
+                version: "v1",
+                auth: oauthClient
+            })
+
+            const listResponse = await gmail.users.messages.list({
+                userId: "me",
+                q: query,
+                maxResults
+            })
+
+            const messagesRef = listResponse.data.messages || []
+
+            const emails = new Promise.all(
+                messagesRef.map(async (ref) => {
+                    const response = await gmail.users.messages.get({
+                        id: ref.id,
+                        userId: "me",
+                        format: "metadata",
+                        metadataHeaders: ["From", "To", "Subject", "Date"]
+                    })
+                    const message = response?.data
+                    const headers = response.payload?.headers || []
+                    return {
+                        id: message.id,
+                        threadId: message.threadId,
+                        from: getHeader(headers, "From"),
+                        to: getHeader(headers, "To"),
+                        subject: getHeader(headers, "Subject") || "(No subject)",
+                        date: getHeader(headers, "Date"),
+                        snippet: message.snippet || "",
+                        unread: (message.labelIds || []).includes("UNREAD")
+                    }
+                })
+
+
+            )
+
+
+            return {
+                content: [
+                    {
+                        type: "text",
+                        text: JSON.stringify({
+                            success: true,
+                            message: "Calendar event created successfully",
+                            data: {
+                                query,
+                                count: emails.length,
+                                nextPageToken: listResponse.data.nextPageToken || null,
+                                emails
+                            }
+                        })
+                    }
+                ]
+            };
+        } catch (error) {
+
+
+            return {
+                isError: true,
+                content: [
+                    {
+                        type: "text",
+                        text: `List emails failed failed: ${error.message}`
+                    }
+                ]
+            };
+        }
+    }
+);
+
 const main = async () => {
     const transport = new StdioServerTransport()
     await server.connect(transport)
