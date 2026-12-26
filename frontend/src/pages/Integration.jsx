@@ -43,14 +43,15 @@ function Integration() {
 
       if (id === "gmail" || id === "google_calender") {
         const data = await connectToGoogle()
-        if (!data.url) {
+        console.log("Data in line", data)
+        if (!data.data) {
           throw new Error("Google authorization URL not received")
         }
         if (!data.success) {
           setError(data.response.data.message || "Unable to connect integration")
           setConnecting(null)
         }
-        window.location.assign(data.url)
+        window.location.assign(data.data)
         return
       }
 
@@ -62,6 +63,7 @@ function Integration() {
 
   const fetchAllIntegrations = async () => {
     const data = await getAllIntegrations()
+    console.log("Data in line 66 ", data)
     setintegrations(data.integrations)
   }
 
@@ -76,6 +78,7 @@ function Integration() {
       }
       if (id === 'gmail' || id === 'google_calender') {
         const data = await disconnectGoogle()
+        console.log("Data in line 81")
         setSuccess("Disconnected Successfully")
         setDisconnecting(null)
       }

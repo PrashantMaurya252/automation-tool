@@ -18,7 +18,8 @@ export const connectGoogle = async (req, res) => {
         const url = googleOAuthClient.generateAuthUrl({
             access_type: "offline",
             scope: scopes,
-            state
+            state,
+            prompt: "consent"
         })
 
         return res.status(200).json({ success: true, data: url })

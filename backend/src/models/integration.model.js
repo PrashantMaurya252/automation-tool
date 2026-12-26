@@ -49,7 +49,7 @@ const integrationSchema = new mongoose.Schema({
             type: String,
             select: false
         },
-        refreshToken: {
+        expiresAt: {
             type: Date
         }
     },

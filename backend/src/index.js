@@ -28,7 +28,7 @@ app.use(cookieParser())
 app.use("/api/auth", loginRouter)
 app.use("/api/agents", agentRouter)
 app.use("/api/chat", chatRouter)
-app.use("/api/integrations", integrationRouter)
+app.use("/api/integration", integrationRouter)
 
 app.listen(port, () => {
     connectToDB()
