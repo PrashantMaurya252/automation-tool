@@ -57,6 +57,8 @@ export const createAgentGraph = async (agent, userId) => {
     // console.log(mcpTools.map((tool) => tool.name))
 
     const webSearchMCPTool = findTool(mcpTools, ["web_search", "automate_web_search"])
+    const sendEmailMCPTool = findTool(mcpTools, ["send_email", "automate_send_email"])
+    const createEventMCPTool = findTool(mcpTools, ["create_calender_event", "automate_create_calender_event"])
     const finalTools = []
     if (webSearchMCPTool) {
         finalTools.push(
@@ -73,6 +75,111 @@ export const createAgentGraph = async (agent, userId) => {
                             return result
                         } catch (error) {
                             console.error("MCP websearch error", error)
+                            throw error
+                        }
+                    }
+                }
+            )
+        )
+    }
+
+    if (sendEmailMCPTool) {
+        finalTools.push(
+            new DynamicStructuredTool(
+                {
+                    name: "send_email",
+                    description: `
+                    Send an email using the authenticated user's connected gmail account.
+                    Infer a suitable email subject and body from user's request.
+                    If the user says "send an email and say hello":
+                    - Subject: Hello
+                    - Body: hello
+                    Ask for the recipient email only if it is missing and cannot be inferred from the conversation.
+
+                    Never ask for authentication tokens, API Keys, password, or user Ids,
+                    The application will request explicit approval before sending the email
+                    `,
+                    schema: z.object({
+                        to: z.email().describe("recipient email address"),
+                        subject: z.string().trim().min(1).max(200).describe("email subject"),
+                        body: z.string().trim().min(1).max(2000).describe("email body")
+                    }),
+                    func: async ({ to, subject, body }) => {
+                        try {
+                            const authToken = makeAuthToken(userId)
+                            const result = await sendEmailMCPTool.invoke({ authToken, to, subject, body })
+                            return result
+                        } catch (error) {
+                            console.error("MCP websearch error", error)
+                            throw error
+                        }
+                    }
+                }
+            )
+        )
+    }
+
+    if (createEventMCPTool) {
+        finalTools.push(
+            new DynamicStructuredTool(
+                {
+                    name: "create_calender_event",
+                    description: `
+                    Create an event in the authenticated user's primary Google Calendar.
+
+                    Infer the title and description from the user's request.
+
+                    Date and time rules:
+                    - Interpret today, tomorrow, and weekly references using the current date and time supplied in the coversation.
+                    - Default timezone: Asia/Kolkata.
+                    - If duration is missing, use 30 minutes.
+                    - Use ISO 8601 date-time strings with explicit timezone offsets.
+                    - If an essential meeting time is missing and cannot be Inferred, ask the user instead of inventing a time.
+                    The application requires explicit approval before creating an event.
+                    `,
+                    schema: z.object({
+                        summary: z.string().trim().min(1).max(200).describe("event title"),
+                        description: z.string().trim().max(5000).optional().describe("event description"),
+                        startDateTime: z.string().datetime({ offset: true }).describe("Event start in ISO 8601 with timezone offset"),
+                        endDateTime: z.string().datetime({ offset: true }).describe("Event end in ISO 8601 with timezone offset"),
+                        timeZone: z.string().trim().min(1).default("Asia/Kolkata").describe("timezone")
+                    }),
+                    func: async ({ summary, description, startDateTime, endDateTime, timeZone }) => {
+                        try {
+                            const authToken = makeAuthToken(userId)
+                            const result = await createEventMCPTool.invoke({ authToken, summary, description, startDateTime, endDateTime, timeZone })
+                            // return result
+
+                            console.log("Calendar MCP result:", result)
+
+                            if (result?.isError) {
+                                throw new Error(
+                                    result.content?.map(item => item.text).join("\n") ||
+                                    "Google Calendar operation failed"
+                                )
+                            }
+
+                            const responseText = result?.content
+                                ?.filter(item => item.type === "text")
+                                ?.map(item => item.text)
+                                ?.join("\n")
+
+                            if (!responseText) {
+                                throw new Error("Empty response from Google Calendar")
+                            }
+
+                            const parsed = JSON.parse(responseText)
+
+                            if (parsed.success !== true || !parsed.data?.id) {
+                                throw new Error(
+                                    parsed.message || "Calendar event creation was not confirmed"
+                                )
+                            }
+
+                            return JSON.stringify(parsed)
+                        } catch (error) {
+                            console.error("MCP websearch error", error)
+                            throw error
                         }
                     }
                 }
@@ -201,7 +308,7 @@ GENERAL RULES:
 `
 
     const approvalTools = new Set([
-        "send_email", "create_calendar_event", "publish_instagram_image"
+        "publish_instagram_image"
     ])
 
     const chatNode = async (state) => {
@@ -210,6 +317,24 @@ GENERAL RULES:
 
         console.log("LLM RESPONSE:", response)
         console.log("TOOL CALLS:", response.tool_calls)
+
+        const lastUserMessage = [...state.messages]
+            .reverse()
+            .find(message => message.getType?.() === "human")
+
+        const calendarIntent = /\b(add|create|schedule|set|book)\b.*\b(calendar|meeting|event)\b/i
+            .test(lastUserMessage?.content || "")
+
+        if (
+            calendarIntent &&
+            !response.tool_calls?.some(
+                call => call.name === "create_calender_event"
+            )
+        ) {
+            throw new Error(
+                "Calendar action requested, but the LLM did not invoke the calendar tool."
+            )
+        }
         return {
             messages: [response]
         }

@@ -45,7 +45,15 @@ const getGoogleOauthClient = async (userId, service) => {
     }
 
     const refresh_token = decrypt(integration.tokens.refreshToken)
-    const oauthClient = googleOAuthClient.setCredentials({ refresh_token })
+    const oauthClient = new google.auth.OAuth2(
+        process.env.GOOGLE_CLIENT_ID,
+        process.env.GOOGLE_CLIENT_SECRET,
+        process.env.GOOGLE_REDIRECT_URI
+    )
+
+    oauthClient.setCredentials({
+        refresh_token
+    })
     return oauthClient
 }
 // server.registerTool("web_search", {
@@ -170,18 +178,35 @@ server.registerTool(
                 `Subject: ${encodedSubject}`,
                 `MIME-Version: 1.0`,
                 `Content-Type:text/plain; charset=utf-8`,
-                `Content-Transfer-Encoding:7bit`,
+                `Content-Transfer-Encoding:base64`,
                 "",
                 Buffer.from(body, "utf-8").toString("base64")
             ]
 
             const rawEmail = emailLines.join("\r\n");
-            const encodedMessage = Buffer.from(rawEmail, "utf-8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+            const encodedMessage = Buffer.from(rawEmail, "utf-8").toString("base64url")
 
             const response = await gmail.users.messages.send({
                 userId: "me",
                 requestBody: { raw: encodedMessage }
             })
+
+            return {
+                content: [
+                    {
+                        type: "text",
+                        text: JSON.stringify({
+                            success: true,
+                            message: "Email sent successfully",
+                            data: {
+                                messageId: response?.data?.id,
+                                recipient: to,
+                                subject
+                            }
+                        })
+                    }
+                ]
+            };
         } catch (error) {
 
 
@@ -190,7 +215,101 @@ server.registerTool(
                 content: [
                     {
                         type: "text",
-                        text: `Tavily search failed: ${error.message}`
+                        text: `Sent email failed failed: ${error.message}`
+                    }
+                ]
+            };
+        }
+    }
+);
+
+server.registerTool(
+    "create_calender_event",
+    {
+        description:
+            "Create an event in the authenticated user's primary Google Calendar. Resolve relative dates using current date. Default timezone: Asia/Kolkata",
+        inputSchema: z.object({
+            authToken: z.string().min(1),
+            summary: z.string().trim().min(1).max(200),
+            description: z.string().trim().max(5000).optional(),
+            startDateTime: z.string().datetime({ offset: true }),
+            endDateTime: z.string().datetime({ offset: true }),
+            timeZone: z.string().trim().min(1).default("Asia/Kolkata")
+        })
+    },
+    async ({ authToken, summary, description, startDateTime, endDateTime, timeZone }) => {
+
+
+        try {
+            const userId = verifyAuthToken(authToken)
+            const oauthClient = await getGoogleOauthClient(userId, "google_calender")
+            const start = new Date(startDateTime)
+            const end = new Date(endDateTime)
+            if (end <= start) {
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: "The event end time must be later than its start time."
+                        }
+                    ]
+                }
+            }
+
+            if (start < new Date()) {
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: "The event start time must be in future"
+                        }
+                    ]
+                }
+            }
+            const calender = google.calendar({
+                version: "v3",
+                auth: oauthClient
+            })
+
+            const response = await calender.events.insert({
+                calendarId: "primary",
+                requestBody: {
+                    summary,
+                    ...(description ? { description } : {}),
+                    start: { dateTime: start.toISOString(), timeZone },
+                    end: { dateTime: end.toISOString(), timeZone }
+                }
+            })
+
+
+
+            return {
+                content: [
+                    {
+                        type: "text",
+                        text: JSON.stringify({
+                            success: true,
+                            message: "Calendar event created successfully",
+                            data: {
+                                id: response?.data?.id,
+                                summary: response.data.summary,
+                                start: response.data.start,
+                                end: response.data.end,
+                                htmlLink: response.data.htmlLink
+                            }
+                        })
+                    }
+                ]
+            };
+        } catch (error) {
+
+
+            return {
+                isError: true,
+                content: [
+                    {
+                        type: "text",
+                        text: `Sent email failed failed: ${error.message}`
                     }
                 ]
             };
