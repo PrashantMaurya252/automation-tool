@@ -9,6 +9,7 @@ import { getMcpTools } from "../mcp/langgraph-mcp.js"
 import { SystemMessage } from "@langchain/core/messages"
 import { DynamicStructuredTool } from "@langchain/core/tools"
 import z from "zod"
+import jwt from 'jsonwebtoken'
 
 
 const llm = new ChatGroq({
@@ -23,6 +24,16 @@ const client = new MongoClient(process.env.MONGODB_URI);
 const checkpointer = new MongoDBSaver({ client, dbName: "langgraph" });
 const findTool = (tools = [], names = []) => {
     return tools.find((tool) => names?.includes(tool.name))
+}
+
+export const makeAuthToken = (userId) => {
+    return jwt.sign({}, process.env.MCP_AUTH_SECRET, {
+        algorithm: "HS256",
+        subject: String(userId),
+        expiresIn: "2m",
+        issuer: "automate-tool",
+        audience: "automate-mcp"
+    })
 }
 
 const limitMessageContext = (message, maxChars = 4000) => {
