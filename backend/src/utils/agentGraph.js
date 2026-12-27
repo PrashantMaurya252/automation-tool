@@ -59,6 +59,8 @@ export const createAgentGraph = async (agent, userId) => {
     const webSearchMCPTool = findTool(mcpTools, ["web_search", "automate_web_search"])
     const sendEmailMCPTool = findTool(mcpTools, ["send_email", "automate_send_email"])
     const createEventMCPTool = findTool(mcpTools, ["create_calender_event", "automate_create_calender_event"])
+    const listEmailMCPTool = findTool(mcpTools, ["list_email", "automate_list_email"])
+    const listCalendarMCPTool = findTool(mcpTools, ["list_calender_event", "automate_list_calender_event"])
     const finalTools = []
     if (webSearchMCPTool) {
         finalTools.push(
@@ -179,6 +181,95 @@ export const createAgentGraph = async (agent, userId) => {
                             return JSON.stringify(parsed)
                         } catch (error) {
                             console.error("MCP websearch error", error)
+                            throw error
+                        }
+                    }
+                }
+            )
+        )
+    }
+
+    if (listEmailMCPTool) {
+        finalTools.push(
+            new DynamicStructuredTool(
+                {
+                    name: "list_email",
+                    description: `
+                    search or list emails from the authenticated user's connected Gmail.
+                    Examples:
+                    - Show my latest emails.
+                    - Show unread emails.
+                    - Find emails from specific sender.
+                    - Find email about an invoice.
+
+                    Use Gmail search syntax:
+                    - in:inbox
+                    - is:unread
+                    - from:someone@example.com
+                    - subject:invoice
+                    - newer_than:7d
+
+                    Rules:
+                    - For latest inbox emails, use "in:inbox".
+                    - For unread emails, use "is:unread".
+                    - Use maxResults 10 by default.
+                    - This is read-only and does not require approval.
+                    - Never invent email results.
+                    `,
+                    schema: z.object({
+                        query: z.string().trim().max(500).default("in:inbox"),
+                        maxResults: z.number().int().min(1).max(25).optional()
+                    }),
+                    func: async ({ query, maxResults }) => {
+                        try {
+                            const authToken = makeAuthToken(userId)
+                            const result = await listEmailMCPTool.invoke({ authToken, query, maxResults })
+                            // return result
+
+
+
+                            return result
+                        } catch (error) {
+                            console.error("List email MCP Tool error", error)
+                            throw error
+                        }
+                    }
+                }
+            )
+        )
+    }
+
+
+    if (listCalendarMCPTool) {
+        finalTools.push(
+            new DynamicStructuredTool(
+                {
+                    name: "list_calender_event",
+                    description: `
+                    Retrieve events from the authenticated user's primary Google Calendar.
+
+                    Use current time to resolve requests such as today or tomorrow.
+                    Provide timeMin and timeMax as ISO date-time strings with timezone offsets.
+                    For today's meetings, use befinning and end of tomorrow.
+                    Return a maximum of 10 events by default.
+                    This tool only reads events; it does not modify them.
+                    `,
+                    schema: z.object({
+                        timeMin: z.string().datetime({ offset: true }),
+                        timeMax: z.string().datetime({ offset: true }),
+                        maxResults: z.number().int().min(1).max(50).default(10)
+                    }),
+                    func: async ({ timeMin, timeMax, maxResults }) => {
+                        try {
+                            const authToken = makeAuthToken(userId)
+                            const result = await listCalendarMCPTool.invoke({ authToken, timeMin, timeMax, maxResults })
+                            // return result
+
+
+
+                            return result
+                        } catch (error) {
+                            console.error("List email MCP Tool error", error)
                             throw error
                         }
                     }
@@ -308,7 +399,8 @@ GENERAL RULES:
 `
 
     const approvalTools = new Set([
-        "publish_instagram_image"
+        "create_calender_event",
+        "send_email"
     ])
 
     const chatNode = async (state) => {

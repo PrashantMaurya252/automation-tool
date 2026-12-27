@@ -36,6 +36,11 @@ const verifyAuthToken = (token) => {
     return payload.sub
 }
 
+const getHeader = (headers = [], name) => {
+    const header = headers?.find((h) => h.name.toLowerCase() === name.toLowerCase())
+    return header.value || ""
+}
+
 const getGoogleOauthClient = async (userId, service) => {
     await connectToDB()
     const integration = await Integration.findOne({ userId, provider: "google", services: service, status: "connected" }).select("+tokens.refreshToken")
@@ -325,7 +330,7 @@ server.registerTool(
         inputSchema: z.object({
             authToken: z.string().min(1),
             query: z.string().trim().max(500).default("in:inbox"),
-            maxResults: z.number().int().min(1).max(25).default(10)
+            maxResults: z.number().int().min(1).max(25).optional()
         })
     },
     async ({ authToken, query, maxResults }) => {
@@ -333,7 +338,7 @@ server.registerTool(
 
         try {
             const userId = verifyAuthToken(authToken)
-            const oauthClient = await getGoogleOauthClient(userId, "google_calender")
+            const oauthClient = await getGoogleOauthClient(userId, "gmail")
 
             const gmail = google.gmail({
                 version: "v1",
@@ -348,7 +353,7 @@ server.registerTool(
 
             const messagesRef = listResponse.data.messages || []
 
-            const emails = new Promise.all(
+            const emails = await Promise.all(
                 messagesRef.map(async (ref) => {
                     const response = await gmail.users.messages.get({
                         id: ref.id,
@@ -357,7 +362,7 @@ server.registerTool(
                         metadataHeaders: ["From", "To", "Subject", "Date"]
                     })
                     const message = response?.data
-                    const headers = response.payload?.headers || []
+                    const headers = message.payload?.headers || []
                     return {
                         id: message.id,
                         threadId: message.threadId,
@@ -380,7 +385,7 @@ server.registerTool(
                         type: "text",
                         text: JSON.stringify({
                             success: true,
-                            message: "Calendar event created successfully",
+                            message: "Emailed successfully list",
                             data: {
                                 query,
                                 count: emails.length,
@@ -400,6 +405,94 @@ server.registerTool(
                     {
                         type: "text",
                         text: `List emails failed failed: ${error.message}`
+                    }
+                ]
+            };
+        }
+    }
+);
+
+server.registerTool(
+    "list_calender_event",
+    {
+        description:
+            "Retrieve events from the authenticated user's primary Google Calendar",
+        inputSchema: z.object({
+            authToken: z.string().min(1),
+            timeMin: z.string().datetime({ offset: true }),
+            timeMax: z.string().datetime({ offset: true }),
+            maxResults: z.number().int().min(1).max(50).default(10)
+        })
+    },
+    async ({ authToken, timeMin, timeMax, maxResults }) => {
+
+
+        try {
+            const userId = verifyAuthToken(authToken)
+            const oauthClient = await getGoogleOauthClient(userId, "google_calender")
+            const start = new Date(timeMin)
+            const end = new Date(timeMax)
+            if (end <= start) {
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: "The event end time must be later than its start time."
+                        }
+                    ]
+                }
+            }
+
+            const calender = google.calendar({
+                version: "v3",
+                auth: oauthClient
+            })
+
+            const response = await calender.events.list({
+                calendarId: "primary",
+                timeMin: start.toISOString(),
+                timeMax: end.toISOString(),
+                maxResults,
+                singleEvents: true,
+                orderBy: "startTime"
+            })
+
+            const events = (response?.data?.items || []).map((event) => ({
+                id: event.id,
+                summary: event.summary || "no event title",
+                description: event.description,
+                start: event.start?.dateTime || event.start?.date || null,
+                end: event?.end?.dateTime || event.end?.date || null,
+                htmlLink: event.htmlLink || null,
+                status: event.status
+            }))
+
+
+
+            return {
+                content: [
+                    {
+                        type: "text",
+                        text: JSON.stringify({
+                            success: true,
+                            message: "Calendar event fetched successfully",
+                            data: {
+                                count: events.length,
+                                events
+                            }
+                        })
+                    }
+                ]
+            };
+        } catch (error) {
+
+
+            return {
+                isError: true,
+                content: [
+                    {
+                        type: "text",
+                        text: `Sent email failed failed: ${error.message}`
                     }
                 ]
             };
