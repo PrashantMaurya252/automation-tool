@@ -29,7 +29,14 @@ export const agentChat = async (req, res) => {
             { configurable: { thread_id: threadId }, recursionLimit: 5 }
         )
         const lastMessage = result.messages[result.messages.length - 1].content
-        return res.status(200).json({ success: true, data: lastMessage })
+        return res.status(200).json({
+            success: true, data: lastMessage,
+            interrupted: Boolean(result?.__interrupt__?.length),
+            interrupts: (result?.__interrupt__ || []).map((item) => ({
+                id: item.id,
+                value: item.value
+            }))
+        })
     } catch (error) {
         console.error("Agent Chat Error", error)
         return res.status(500).json({

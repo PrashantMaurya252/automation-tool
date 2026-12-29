@@ -1,12 +1,12 @@
 import dotenv from "dotenv"
 dotenv.config()
 import { ChatGroq } from "@langchain/groq"
-import { MessagesAnnotation, StateGraph } from '@langchain/langgraph'
+import { interrupt, MessagesAnnotation, StateGraph } from '@langchain/langgraph'
 import { ToolNode } from '@langchain/langgraph/prebuilt'
 import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb";
 import { MongoClient } from "mongodb";
 import { getMcpTools } from "../mcp/langgraph-mcp.js"
-import { SystemMessage } from "@langchain/core/messages"
+import { SystemMessage, ToolMessage } from "@langchain/core/messages"
 import { DynamicStructuredTool } from "@langchain/core/tools"
 import z from "zod"
 import jwt from 'jsonwebtoken'
@@ -434,11 +434,99 @@ GENERAL RULES:
 
     const toolNode = new ToolNode(finalTools)
 
-    const actionApprovalNode = () => { }
+    const actionApprovalNode = (state) => {
+        const messages = state.messages || []
+        const lastMessage = messages[messages.length - 1]
+        const tool_calls = lastMessage.tool_calls || []
+        if (tool_calls.length !== 1 || !approvalTools.has(tool_calls[0].name)) {
+            return {
+                messages: tool_calls?.map((call) => new ToolMessage({
+                    tool_call_id: call.id,
+                    content: JSON.stringify({
+                        success: false,
+                        message: "Please request one approval-protected action a a time"
+                    })
+                }))
+            }
+        }
+
+        const actionCall = tool_calls[0]
+        const args = actionCall.args || {}
+        if (actionCall.name === "send_email") {
+            const { to, subject, body } = args
+            if (typeof to !== "string" || typeof subject !== "string" || typeof body !== "string" || !to.trim() || !subject.trim() || !body.trim()) {
+                return {
+                    messages: tool_calls?.map((call) => new ToolMessage({
+                        tool_call_id: call.id,
+                        content: JSON.stringify({
+                            success: false,
+                            message: "The email draft is incomplete"
+                        })
+                    }))
+                }
+            }
+
+            const decision = interrupt({
+                type: "email_approval",
+                tool_call_id: actionCall.id,
+                email: { to, subject, body },
+                message: "Review the email and approve or reject sending it"
+            })
+
+            if (decision?.approved !== true) {
+                return {
+                    messages: tool_calls?.map((call) => new ToolMessage({
+                        tool_call_id: call.id,
+                        content: JSON.stringify({
+                            success: false,
+                            message: "Email rejected. No email was sent"
+                        })
+                    }))
+                }
+            }
+
+            return {}
+        }
+
+        if (actionCall.name === "create_calender_event") {
+            const { summary, description, startDateTime, endDateTime,timeZone } = args
+            if (typeof summary !== "string" || !summary.trim() || !startDateTime || !endDateTime) {
+                return {
+                    messages: tool_calls?.map((call) => new ToolMessage({
+                        tool_call_id: call.id,
+                        content: JSON.stringify({
+                            success: false,
+                            message: "Calendar event details are invalid. Please clarify the date or time."
+                        })
+                    }))
+                }
+            }
+
+            const decision = interrupt({
+                type: "calender_event_approval",
+                tool_call_id: actionCall.id,
+                event: { summary,description:description || "",startDateTime,endDateTime,timeZone },
+                message: "Review the calender event and approve or reject its creation"
+            })
+
+            if (decision?.approved !== true) {
+                return {
+                    messages: tool_calls?.map((call) => new ToolMessage({
+                        tool_call_id: call.id,
+                        content: JSON.stringify({
+                            success: false,
+                            message: "Calendar event rejected. No event was created"
+                        })
+                    }))
+                }
+            }
+
+            return {}
+        }
+    }
 
     const routeFromChat = (state) => {
         const messages = state.messages || []
-        console.log("Messages in line 160", messages)
         const lastMessage = messages[messages.length - 1]
         if (!lastMessage.tool_calls?.length) {
             return "__end__"
@@ -450,7 +538,14 @@ GENERAL RULES:
         return requireApproval ? "actionApprovalNode" : "tools"
     }
 
-    const routeAfterApproval = () => { }
+    const routeAfterApproval = (state) => {
+        const messages = state.messages || []
+        const lastMessage = messages[messages.length - 1]
+        if(lastMessage instanceof ToolMessage){
+            return "chatNode"
+        }
+        return "tools"
+     }
 
 
     const workflow = new StateGraph(MessagesAnnotation).addNode("chatNode", chatNode).addNode("tools", toolNode).addNode("actionApprovalNode", actionApprovalNode).addEdge("__start__", "chatNode").addConditionalEdges("chatNode", routeFromChat).addEdge("tools", "chatNode").addConditionalEdges("actionApprovalNode", routeAfterApproval)
